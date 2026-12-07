@@ -1,0 +1,75 @@
+```{r}
+gsheets_auth() 
+
+data<-read_gsdb("https://docs.google.com/spreadsheets/d/10ftwcnis0hG8lLTPbWfEgOxTiErLVfSSDrt0hTB8ywE/edit?gid=875582835#gid=875582835")
+
+str(data)
+data$fact_biometry
+
+```
+```{r}
+fact_biometry <- as.data.frame(data$fact_biometry)
+dim_individuals <- as.data.frame(data$dim_individuals)
+summary(fact_biometry)
+summary(dim_individuals)
+```
+```{r}
+
+datacombined <- merge(
+  fact_biometry,
+  dim_individuals[, c("individual_id", "sex")],  # Select only individual_id and sex
+  by = "individual_id",                            # Merge by individual_id
+  all.x = TRUE                                     # Keep all rows from fact_biometry
+)
+# outlier spotted, so i remove birds with weight less than 10
+datacombined <- datacombined[datacombined$weight >= 10, ]
+summary(datacombined)
+
+female_data <- datacombined %>%
+  filter(sex == 1, !is.na(clutchsize), !is.na(weight))
+```
+
+### exploring data, making fun plots
+```{r}
+library(ggplot2)
+ggplot(female_data, aes(x = weight, y = clutchsize, color = year)) +
+  geom_point(alpha = 0.6) +  
+  labs(
+    title = "",
+    x = "weight",
+    y = "clutchsize",
+    color = ""
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none") 
+```
+```{r}
+library(ggplot2)
+ggplot(female_data, aes(x = weight, y = clutchsize, color = year)) +
+  geom_point(alpha = 0.6) +  
+  labs(
+    title = "",
+    x = "weight",
+    y = "clutchsize",
+    color = ""
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none") 
+```
+```{r}
+library(ggplot2)
+
+female_data <- datacombined %>%
+  filter(sex == 1, !is.na(clutchsize), !is.na(weight))
+
+ggplot(female_data, aes(x = layingdate, y = clutchsize, color = year)) +
+  geom_point(alpha = 0.6) +  
+  labs(
+    title = "",
+    x = "weight",
+    y = "clutchsize",
+    color = ""
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none") 
+```

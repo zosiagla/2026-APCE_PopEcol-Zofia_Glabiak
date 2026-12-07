@@ -16,5 +16,5 @@ data<-read_gsdb("https://docs.google.com/spreadsheets/d/10ftwcnis0hG8lLTPbWfEgOx
 # This is needed for comments
 
 str(data)
-data$fact_biometry
+summary(data)
 ```

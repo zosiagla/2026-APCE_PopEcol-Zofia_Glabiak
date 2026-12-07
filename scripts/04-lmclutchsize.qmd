@@ -1,0 +1,64 @@
+```{r}
+#models for clutch size
+
+m2 <- glmmTMB::glmmTMB(
+  clutchsize ~ (1 | individual_id),   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+m3 <- glmmTMB::glmmTMB(
+  clutchsize ~ (1 | individual_id)+ (1|year),  
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+m4 <- glmmTMB::glmmTMB(
+  clutchsize ~ (1 | individual_id)+ (1|year)+ (1|layingdate),   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+m5 <- glmmTMB::glmmTMB(
+  clutchsize ~ layingdate +(1 | individual_id)+ (1|year),   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+m6 <- glmmTMB::glmmTMB(
+  clutchsize ~ layingdate +(1 | individual_id),   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+m7 <- glmmTMB::glmmTMB(
+  clutchsize ~ layingdate,   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+m8 <- glmmTMB::glmmTMB(
+  clutchsize ~ weight +(1 | individual_id)+ (1|year),   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+m9 <- glmmTMB::glmmTMB(
+  clutchsize ~ weight +(1 | individual_id),   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+m10 <- glmmTMB::glmmTMB(
+  clutchsize ~ weight,   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+m11<- glmmTMB::glmmTMB(
+  clutchsize ~ weight + layingdate + (1 | individual_id)+ (1|year),   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+summary(m2)
+confint(m2)
+
+models <- list(m2, m3, m4, m5, m6, m7, m8, m9,m10, m11)
+aic_values <- sapply(models, AIC)
+print(aic_values)
+
+```
+```{r}
+
+```

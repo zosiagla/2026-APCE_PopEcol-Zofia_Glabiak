@@ -1,0 +1,232 @@
+```{r}
+library(glmmTMB)
+library(ggplot2)
+
+# 1. Grid of laying dates covering the observed range
+newdat <- data.frame(
+  layingdate = seq(min(female_data$layingdate, na.rm = TRUE),
+                   max(female_data$layingdate, na.rm = TRUE),
+                   length.out = 100)
+)
+
+# 2. Population-level predictions (random effect set to zero via re.form = NA)
+pred <- predict(m6,
+                newdata = newdat,
+                re.form = NA,        # ignore individual_id random intercepts
+                se.fit  = TRUE,
+                type    = "response")
+
+newdat$fit   <- pred$fit
+newdat$lower <- pred$fit - 1.96 * pred$se.fit
+newdat$upper <- pred$fit + 1.96 * pred$se.fit
+
+# 3. Plot: raw data + fitted line + 95% CI
+ggplot() +
+  geom_jitter(data = female_data,
+              aes(x = layingdate, y = clutchsize),
+              width = 0.3, height = 0.2, alpha = 0.25, colour = "grey40") +
+  geom_ribbon(data = newdat,
+              aes(x = layingdate, ymin = lower, ymax = upper),
+              fill = "steelblue", alpha = 0.3) +
+  geom_line(data = newdat,
+            aes(x = layingdate, y = fit),
+            colour = "steelblue", linewidth = 1.2) +
+  labs(x = "Laying date",
+       y = "Clutch size",
+       title = "Clutch size vs. laying date (model m6)") +
+  theme_classic()
+```
+```{r} 
+library(data.table)
+library(dplyr)
+library(ggplot2)
+library(ggeffects)
+library(glmmTMB)
+
+# 1. Prepare data: drop NAs, then centre laying date within individuals ------
+female_data2 <- female_data |>
+  dplyr::filter(!is.na(layingdate), !is.na(clutchsize)) |>
+  dplyr::group_by(individual_id) |>
+  dplyr::mutate(
+    avgLD  = mean(layingdate),          # between-individual component
+    LD_cen = layingdate - avgLD,        # within-individual component
+    n_rec  = dplyr::n()
+  ) |>
+  dplyr::ungroup() |>
+  dplyr::mutate(
+    record_type = factor(
+      ifelse(n_rec == 1, "Single record (between only)", "Repeated records (between + within)"),
+      levels = c("Repeated records (between + within)", "Single record (between only)")
+    )
+  )
+
+# Check how many females / records fall in each group
+female_data2 |>
+  dplyr::distinct(individual_id, record_type) |>
+  dplyr::count(record_type)
+
+# 2. Model separating within- and between-individual effects -----------------
+m7 <- glmmTMB::glmmTMB(
+  clutchsize ~ avgLD + LD_cen + (1 | individual_id),
+  family = gaussian(link = "identity"),
+  data = female_data2
+)
+summary(m7)
+
+# 3. Predicted values for the between and within effects ---------------------
+pred_between <- as.data.table(ggpredict(m7, terms = "avgLD"))
+setnames(pred_between, "x", "LD_between")
+
+pred_within <- as.data.table(ggpredict(m7, terms = "LD_cen"))
+setnames(pred_within, "x", "LD_within")
+
+# Shift the within effect onto the laying-date axis by adding the midrange
+LD_midrange <- mean(range(female_data2$layingdate))
+pred_within$LD_within2 <- pred_within$LD_within + LD_midrange
+
+# 4. Plot --------------------------------------------------------------------
+linewidth_between <- 0.9
+linewidth_within  <- 1.4
+
+theme_mix <- theme(
+  axis.line = element_line(colour = "black"),
+  panel.grid.major = element_blank(),
+  panel.grid.minor = element_blank(),
+  panel.background = element_rect(colour = "transparent", fill = NA),
+  panel.border = element_rect(fill = NA, colour = "black"),
+  axis.text = element_text(size = 13),
+  axis.title = element_text(size = 14),
+  legend.position = "none"
+)
+
+FigureCentring <- ggplot() +
+  ### Raw data: every record, jittered, coloured by contribution
+  geom_jitter(data = female_data2,
+              aes(x = layingdate, y = clutchsize, colour = record_type),
+              position = position_jitter(width = 0.3, height = 0.2, seed = 1),
+              shape = 16, size = 1.8, alpha = 0.4) +
+  scale_colour_manual(
+    values = c("Repeated records (between + within)" = "grey40",
+               "Single record (between only)"         = "darkorange"),
+    name = NULL
+  ) +
+  ### Between-individual effect
+  geom_ribbon(data = pred_between,
+              aes(x = LD_between, ymin = conf.low, ymax = conf.high),
+              alpha = 0.2) +
+  geom_line(data = pred_between,
+            aes(x = LD_between, y = predicted),
+            linewidth = linewidth_between, colour = "dodgerblue4", linetype = 5) +
+  ### Within-individual effect
+  geom_ribbon(data = pred_within,
+              aes(x = LD_within2, ymin = conf.low, ymax = conf.high),
+              alpha = 0.2) +
+  geom_line(data = pred_within,
+            aes(x = LD_within2, y = predicted),
+            linewidth = linewidth_within, colour = "dodgerblue3") +
+  ### Other stuff
+  scale_x_continuous(limits = c(0, 55)) +
+  scale_y_continuous(limits = c(3, 18)) +
+  theme_mix +
+  theme(legend.position = "bottom",
+        legend.text = element_text(size = 12)) +
+  guides(colour = guide_legend(override.aes = list(alpha = 1, size = 3))) +
+  ylab("Clutch size") +
+  xlab("Laying date")
+
+print(FigureCentring)
+```
+```{r}
+# Load libraries
+library(data.table)
+library(dplyr)
+library(ggplot2)
+library(ggeffects)
+library(glmmTMB)
+
+# 1. Prepare data: drop NAs, then centre laying date within individuals ------
+female_data2 <- female_data %>%
+  dplyr::filter(!is.na(layingdate), !is.na(clutchsize)) %>%
+  dplyr::group_by(individual_id) %>%
+  dplyr::mutate(
+    avgLD  = mean(layingdate),          # between-individual component
+    LD_cen = layingdate - avgLD,        # within-individual component
+    n_rec  = dplyr::n()
+  ) %>%
+  dplyr::ungroup()
+
+# 2. Model separating within- and between-individual effects -----------------
+m7 <- glmmTMB::glmmTMB(
+  clutchsize ~ avgLD + LD_cen + (1 | individual_id),
+  family = gaussian(link = "identity"),
+  data = female_data2
+)
+summary(m7)
+
+# 3. Raw data: average clutch size per laying date ---------------------------
+data_D <- female_data2 %>%
+  dplyr::group_by(layingdate) %>%
+  dplyr::summarize(
+    avgclutchsize_day = mean(clutchsize, na.rm = TRUE),
+    clutchsize_sd     = sd(clutchsize, na.rm = TRUE),
+    n_obs             = sum(!is.na(clutchsize)),
+    clutchsize_se     = clutchsize_sd / sqrt(n_obs),
+    .groups = "drop"
+  ) %>%
+  dplyr::filter(n_obs >= 10)            # drop sparsely sampled days
+
+# 4. Predicted values for the between and within effects ---------------------
+pred_between <- as.data.table(ggpredict(m7, terms = "avgLD"))
+setnames(pred_between, "x", "LD_between")
+
+pred_within <- as.data.table(ggpredict(m7, terms = "LD_cen"))
+setnames(pred_within, "x", "LD_within")
+
+# Shift the within effect onto the laying-date axis by adding the midrange
+LD_midrange <- mean(range(data_D$layingdate))
+pred_within$LD_within2 <- pred_within$LD_within + LD_midrange
+
+# 5. Plot --------------------------------------------------------------------
+linewidth_between <- 0.9
+linewidth_within  <- 1.4
+
+theme_mix <- theme(
+  axis.line = element_line(colour = "black"),
+  panel.grid.major = element_blank(),
+  panel.grid.minor = element_blank(),
+  panel.background = element_rect(colour = "transparent", fill = NA),
+  panel.border = element_rect(fill = NA, colour = "black"),
+  axis.text = element_text(size = 13),
+  axis.title = element_text(size = 14),
+  legend.position = "none"
+)
+
+FigureCentring <- ggplot() +
+  ### Raw data (mean clutch size per laying date, hollow circles)
+  geom_point(data = data_D,
+             aes(x = layingdate, y = avgclutchsize_day, size = 0.5),
+             shape = 21, fill = NA, colour = "dodgerblue4", stroke = 1) +
+  scale_size_continuous(range = c(2, 7)) +
+  ### Between-individual effect (springgreen4)
+  geom_ribbon(data = pred_between,
+              aes(x = LD_between, ymin = conf.low, ymax = conf.high),
+              alpha = 0.2, fill = "springgreen4") +
+  geom_line(data = pred_between,
+            aes(x = LD_between, y = predicted),
+            linewidth = linewidth_between, colour = "springgreen4", linetype = 5) +
+  ### Within-individual effect (royalblue4)
+  geom_ribbon(data = pred_within,
+              aes(x = LD_within2, ymin = conf.low, ymax = conf.high),
+              alpha = 0.2, fill = "royalblue4") +
+  geom_line(data = pred_within,
+            aes(x = LD_within2, y = predicted),
+            linewidth = linewidth_within, colour = "royalblue4") +
+  ### Other stuff
+  scale_x_continuous(limits = c(0, 55)) +
+  scale_y_continuous(limits = c(5, 13)) +
+  theme_mix +
+  ylab("Avg clutch size") +
+  xlab("Laying date")
+
+print(FigureCentring)
+```
