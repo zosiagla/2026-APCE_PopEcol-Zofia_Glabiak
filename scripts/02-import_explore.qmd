@@ -73,3 +73,47 @@ ggplot(female_data, aes(x = layingdate, y = clutchsize, color = year)) +
   theme_minimal() +
   theme(legend.position = "none") 
 ```
+```{r}
+
+
+library(dplyr)
+
+describe_model_data <- function(m, label = "") {
+  d <- model.frame(m)   # only the rows the model used
+
+  # Records per individual
+  per_ind <- d |> dplyr::count(individual_id, name = "n_records")
+
+  # Frequency of repeated measurements
+  freq <- per_ind |>
+    dplyr::count(n_records, name = "n_individuals") |>
+    dplyr::mutate(
+      n_repeats = n_records - 1,                                   # repeats = records - 1
+      percent   = round(100 * n_individuals / sum(n_individuals), 1),
+      .after    = n_records
+    )
+
+  cat("\n====", label, "====\n")
+  cat("Years of data collection:", min(d$year), "-", max(d$year),
+      "(", dplyr::n_distinct(d$year), "years )\n")
+  cat("Years missing within the range:",
+      ifelse(length(setdiff(min(d$year):max(d$year), unique(d$year))) == 0, "none",
+             paste(setdiff(min(d$year):max(d$year), unique(d$year)), collapse = ", ")), "\n")
+  cat("Number of records:", nrow(d), "\n")
+  cat("Number of individuals:", dplyr::n_distinct(d$individual_id), "\n")
+  cat("Individuals with >= 2 records (inform the within-individual effect):",
+      sum(per_ind$n_records >= 2), "\n")
+  cat("Records per individual: mean =", round(mean(per_ind$n_records), 2),
+      ", median =", median(per_ind$n_records),
+      ", max =", max(per_ind$n_records), "\n\n")
+  print(as.data.frame(freq), row.names = FALSE)
+
+  invisible(list(data = d, per_individual = per_ind, freq = freq))
+}
+
+# Clutch size model (laying date as predictor)
+res_m13  <- describe_model_data(m13,   "m13: clutch size ~ laying date")
+
+# Laying date model (weight as predictor)
+res_mo6w <- describe_model_data(mo6_w, "mo6_w: laying date ~ weight")
+```

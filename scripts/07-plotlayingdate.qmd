@@ -1,0 +1,219 @@
+```{r}
+library(data.table)
+library(dplyr)
+library(ggplot2)
+library(ggeffects)
+library(glmmTMB)
+
+# Step 1: Complete cases, then within-individual centring of clutch size ------
+plot_data <- female_data |>
+  dplyr::filter(!is.na(layingdate), !is.na(clutchsize)) |>
+  dplyr::group_by(individual_id) |>
+  dplyr::mutate(
+    avg_clutchsize = mean(clutchsize),            # between-individual component
+    clutchsize_cen = clutchsize - avg_clutchsize  # within-individual component
+  ) |>
+  dplyr::ungroup()
+
+# Step 2: Model ----------------------------------------------------------------
+mo6 <- glmmTMB::glmmTMB(
+  layingdate ~ clutchsize_cen + avg_clutchsize + (1 | individual_id) + (1 | year),
+  family = gaussian(link = "identity"),
+  data = plot_data
+)
+summary(mo6)
+confint(mo6, parm = "beta_")
+
+# Step 3: Predictions for the between- and within-individual effects -----------
+pred_between <- as.data.table(ggpredict(mo6, terms = "avg_clutchsize"))
+setnames(pred_between, "x", "clutchsize_between")
+pred_between$effect <- "Between-individual effect"
+
+pred_within <- as.data.table(ggpredict(mo6, terms = "clutchsize_cen"))
+setnames(pred_within, "x", "clutchsize_within")
+pred_within$effect <- "Within-individual effect"
+
+# Shift the within effect onto the clutch size axis by adding the midrange
+clutchsize_midrange <- mean(range(plot_data$clutchsize))
+pred_within$clutchsize_within2 <- pred_within$clutchsize_within + clutchsize_midrange
+
+# Step 4: Line widths and theme -------------------------------------------------
+linewidth_between <- 2
+linewidth_within  <- 2
+
+theme_mix <- theme(
+  axis.line = element_line(colour = "black"),
+  panel.grid.major = element_blank(),
+  panel.grid.minor = element_blank(),
+  panel.background = element_rect(colour = "transparent", fill = NA),
+  panel.border = element_rect(fill = NA, colour = "black"),
+  axis.text = element_text(size = 20),
+  axis.title = element_text(size = 20),
+  legend.background = element_rect(fill = "transparent")
+)
+
+effect_colours   <- c("Between-individual effect" = "darkgreen",
+                      "Within-individual effect"  = "maroon4")
+effect_linetypes <- c("Between-individual effect" = 5,   # dashed
+                      "Within-individual effect"  = 1)   # solid
+
+# Step 5: Plot -------------------------------------------------------------------
+FigureCentring <- ggplot() +
+  # Raw data: every record (x = clutch size, y = laying date)
+  geom_jitter(
+    data = plot_data,
+    aes(x = clutchsize, y = layingdate),
+    position = position_jitter(width = 0.2, height = 0.3, seed = 1),
+    shape = 16, size = 3, alpha = 0.4,
+    colour = "rosybrown2"
+  ) +
+  # Between-individual effect
+  geom_ribbon(
+    data = pred_between,
+    aes(x = clutchsize_between, ymin = conf.low, ymax = conf.high, fill = effect),
+    alpha = 0.2, show.legend = FALSE
+  ) +
+  geom_line(
+    data = pred_between,
+    aes(x = clutchsize_between, y = predicted, colour = effect, linetype = effect),
+    linewidth = linewidth_between
+  ) +
+  # Within-individual effect
+  geom_ribbon(
+    data = pred_within,
+    aes(x = clutchsize_within2, ymin = conf.low, ymax = conf.high, fill = effect),
+    alpha = 0.2, show.legend = FALSE
+  ) +
+  geom_line(
+    data = pred_within,
+    aes(x = clutchsize_within2, y = predicted, colour = effect, linetype = effect),
+    linewidth = linewidth_within
+  ) +
+  # Legend scales
+  scale_colour_manual(values = effect_colours, name = NULL) +
+  scale_linetype_manual(values = effect_linetypes, name = NULL) +
+  scale_fill_manual(values = effect_colours, guide = "none") +
+  # Axis limits (based on the raw data) and labels
+  scale_x_continuous(limits = c(min(plot_data$clutchsize) - 1,
+                                max(plot_data$clutchsize) + 1)) +
+  scale_y_continuous(limits = c(min(plot_data$layingdate) - 1,
+                                max(plot_data$layingdate) + 1)) +
+  theme_mix +
+  theme(legend.position = "bottom",
+        legend.text = element_text(size = 16),
+        legend.key.width = unit(1.5, "cm")) +
+  xlab("Clutch size") +
+  ylab("Laying date")
+
+print(FigureCentring)
+```
+```{r}
+library(data.table)
+library(dplyr)
+library(ggplot2)
+library(ggeffects)
+library(glmmTMB)
+
+# Step 1: Complete cases, then within-individual centring of weight ------------
+plot_data_w <- female_data |>
+  dplyr::filter(!is.na(layingdate), !is.na(weight)) |>
+  dplyr::group_by(individual_id) |>
+  dplyr::mutate(
+    avg_weight = mean(weight),            # between-individual component
+    weight_cen = weight - avg_weight      # within-individual component
+  ) |>
+  dplyr::ungroup()
+
+# Step 2: Model ----------------------------------------------------------------
+mo6_w <- glmmTMB::glmmTMB(
+  layingdate ~ weight_cen + avg_weight + (1 | individual_id) + (1 | year),
+  family = gaussian(link = "identity"),
+  data = plot_data_w
+)
+summary(mo6_w)
+confint(mo6_w, parm = "beta_")
+
+# Step 3: Predictions for the between- and within-individual effects -----------
+pred_between <- as.data.table(ggpredict(mo6_w, terms = "avg_weight"))
+setnames(pred_between, "x", "weight_between")
+pred_between$effect <- "Between-individual effect"
+
+pred_within <- as.data.table(ggpredict(mo6_w, terms = "weight_cen"))
+setnames(pred_within, "x", "weight_within")
+pred_within$effect <- "Within-individual effect"
+
+# Shift the within effect onto the weight axis by adding the midrange
+weight_midrange <- mean(range(plot_data_w$weight))
+pred_within$weight_within2 <- pred_within$weight_within + weight_midrange
+
+# Step 4: Line widths and theme -------------------------------------------------
+linewidth_between <- 2
+linewidth_within  <- 2
+
+theme_mix <- theme(
+  axis.line = element_line(colour = "black"),
+  panel.grid.major = element_blank(),
+  panel.grid.minor = element_blank(),
+  panel.background = element_rect(colour = "transparent", fill = NA),
+  panel.border = element_rect(fill = NA, colour = "black"),
+  axis.text = element_text(size = 20),
+  axis.title = element_text(size = 20),
+  legend.background = element_rect(fill = "transparent")
+)
+
+effect_colours   <- c("Between-individual effect" = "darkgreen",
+                      "Within-individual effect"  = "maroon4")
+effect_linetypes <- c("Between-individual effect" = 5,   # dashed
+                      "Within-individual effect"  = 1)   # solid
+
+# Step 5: Plot -------------------------------------------------------------------
+FigureCentring_w <- ggplot() +
+  # Raw data: every record (x = weight, y = laying date)
+  # Weight is continuous, so only laying date (whole days) is jittered
+  geom_jitter(
+    data = plot_data_w,
+    aes(x = weight, y = layingdate),
+    position = position_jitter(width = 0, height = 0.3, seed = 1),
+    shape = 16, size = 3, alpha = 0.4,
+    colour = "rosybrown2"
+  ) +
+  # Between-individual effect
+  geom_ribbon(
+    data = pred_between,
+    aes(x = weight_between, ymin = conf.low, ymax = conf.high, fill = effect),
+    alpha = 0.2, show.legend = FALSE
+  ) +
+  geom_line(
+    data = pred_between,
+    aes(x = weight_between, y = predicted, colour = effect, linetype = effect),
+    linewidth = linewidth_between
+  ) +
+  # Within-individual effect
+  geom_ribbon(
+    data = pred_within,
+    aes(x = weight_within2, ymin = conf.low, ymax = conf.high, fill = effect),
+    alpha = 0.2, show.legend = FALSE
+  ) +
+  geom_line(
+    data = pred_within,
+    aes(x = weight_within2, y = predicted, colour = effect, linetype = effect),
+    linewidth = linewidth_within
+  ) +
+  # Legend scales
+  scale_colour_manual(values = effect_colours, name = NULL) +
+  scale_linetype_manual(values = effect_linetypes, name = NULL) +
+  scale_fill_manual(values = effect_colours, guide = "none") +
+  # Axis limits (based on the raw data) and labels
+  scale_x_continuous(limits = c(min(plot_data_w$weight) - 0.5,
+                                max(plot_data_w$weight) + 0.5)) +
+  scale_y_continuous(limits = c(min(plot_data_w$layingdate) - 1,
+                                max(plot_data_w$layingdate) + 1)) +
+  theme_mix +
+  theme(legend.position = "bottom",
+        legend.text = element_text(size = 16),
+        legend.key.width = unit(1.5, "cm")) +
+  xlab("Weight (g)") +
+  ylab("Laying date")
+
+print(FigureCentring_w)
+```

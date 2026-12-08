@@ -1,5 +1,10 @@
 ```{r}
 #models for clutch size
+m0 <- glmmTMB::glmmTMB(
+  clutchsize ~ layingdate,   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
 
 m2 <- glmmTMB::glmmTMB(
   clutchsize ~ (1 | individual_id),   
@@ -26,11 +31,7 @@ m6 <- glmmTMB::glmmTMB(
   family = gaussian(link = "identity"),
   data = female_data
 )
-m7 <- glmmTMB::glmmTMB(
-  clutchsize ~ layingdate,   
-  family = gaussian(link = "identity"),
-  data = female_data
-)
+
 m8 <- glmmTMB::glmmTMB(
   clutchsize ~ weight +(1 | individual_id)+ (1|year),   
   family = gaussian(link = "identity"),
@@ -51,14 +52,68 @@ m11<- glmmTMB::glmmTMB(
   family = gaussian(link = "identity"),
   data = female_data
 )
+m12<- glmmTMB::glmmTMB(
+  clutchsize ~ layingdate + (1 | weight)+ (1 | individual_id)+ (1|year),   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
 summary(m2)
-confint(m2)
 
-models <- list(m2, m3, m4, m5, m6, m7, m8, m9,m10, m11)
+models <- list(m2, m3, m4, m5, m6, m7, m8, m9,m10, m11, m12, m13)
 aic_values <- sapply(models, AIC)
 print(aic_values)
 
 ```
 ```{r}
+#models with lowest AIC: m5 and m11
+library(lme4)
+confint(m2)
+summary(m2)
+VarCorr(m2)
 
+confint(m3)
+summary(m3)
+VarCorr(m3)
+
+confint(m5)
+summary(m5)
+VarCorr(m5)
+
+confint(m11)
+summary(m11)
+VarCorr(m11)
+
+```
+```{r} 
+#m5 but with within subject centering (m13)
+
+# Step 1: Center 'layingdate' within individuals to separate within- and between-individual effects
+female_data <- female_data %>%
+  dplyr::group_by(individual_id) %>%
+  dplyr::mutate(
+    avg_layingdate = mean(layingdate, na.rm = TRUE),  # Between-individual component (average laying date per individual)
+    layingdate_cen = layingdate - avg_layingdate     # Within-individual component (centered laying date)
+  ) %>%
+  dplyr::ungroup()
+
+# Step 2: Fit the original model (m5)
+m5 <- glmmTMB::glmmTMB(
+  clutchsize ~ layingdate + (1 | individual_id) + (1 | year),
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+
+# Step 3: Fit the updated model (m13) with separated within- and between-individual effects
+m13 <- glmmTMB::glmmTMB(
+  clutchsize ~ layingdate_cen + avg_layingdate + (1 | individual_id) ,
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+
+# Step 4: Summarize the models
+summary(m5)
+summary(m13)
+
+# Step 5: Confidence intervals for m13
+confint(m13)
 ```

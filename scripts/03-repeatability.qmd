@@ -49,21 +49,105 @@ R_m3 <- var_individual / (var_individual + var_residual)
 R_m3
 ```
 ```{r}
-m4 <- glmmTMB::glmmTMB(
-  clutchsize ~ (1 | individual_id)+ (1|year)+ (1|layingdate),   # repeated measures within females
+m5 <- glmmTMB::glmmTMB(
+  clutchsize ~ layingdate +(1 | individual_id)+ (1|year),   
   family = gaussian(link = "identity"),
   data = female_data
 )
-
-summary(m4)
-confint(m4)
-# Variance components
-var_components <- as.data.frame(glmmTMB::VarCorr(m4)$cond)
-print(var_components)
-
-var_individual <- var_components$Std.Dev[1]^2   # between-female variance
-var_residual   <- sigma(m4)^2
-
-R_m4 <- var_individual / (var_individual + var_residual)
-R_m4
 ```
+```{r}
+#code from arthur
+# Extract variance components
+var_components <- as.data.frame(glmmTMB::VarCorr(m5)$cond)
+print(var_components)
+names(var_components)
+
+# Random effect variance
+var_individual <- as.numeric(glmmTMB::VarCorr(m5)$cond$tree_id[1, 1])
+var_year <- as.numeric(glmmTMB::VarCorr(m5)$cond$year[1, 1])
+
+# Residual variance
+var_residual <- sigma(m5)^2
+
+# Calculate estimated repeatability
+R_ind_m5 <- var_individual / (var_individual + var_residual+var_year)
+R_ind_m5
+
+    R_yr_m5 <- var_year / (var_individual + var_residual+var_year)
+R_yr_m5
+```
+```{r}
+#fixed code from arthur
+vc <- glmmTMB::VarCorr(m5)$cond
+names(vc)                                   # check: "individual_id" "year"
+
+var_individual <- as.numeric(vc$individual_id[1, 1])
+var_year       <- as.numeric(vc$year[1, 1])
+var_residual   <- sigma(m5)^2
+
+var_total <- var_individual + var_year + var_residual
+
+R_ind_m5 <- var_individual / var_total      # repeatability, individual
+R_yr_m5  <- var_year       / var_total      # repeatability, year
+R_res_m5 <- var_residual   / var_total      # remaining (within-individual, within-year) variance
+
+c(individual = R_ind_m5, year = R_yr_m5, residual = R_res_m5)
+``` 
+```{r}
+vc <- glmmTMB::VarCorr(m3)$cond
+names(vc)                                   # check: "individual_id" "year"
+
+var_individual <- as.numeric(vc$individual_id[1, 1])
+var_year       <- as.numeric(vc$year[1, 1])
+var_residual   <- sigma(m3)^2
+
+var_total <- var_individual + var_year + var_residual
+
+R_ind_m3 <- var_individual / var_total      # repeatability, individual
+R_yr_m3  <- var_year       / var_total      # repeatability, year
+R_res_m3<- var_residual   / var_total      # remaining (within-individual, within-year) variance
+
+c(individual = R_ind_m3, year = R_yr_m3, residual = R_res_m3)
+``` 
+```{r}
+vc <- glmmTMB::VarCorr(m2)$cond
+names(vc)                                   # check: "individual_id"
+
+var_individual <- as.numeric(vc$individual_id[1, 1])
+var_residual   <- sigma(m2)^2
+
+R_ind_m2 <- var_individual / (var_individual + var_residual)   # repeatability, individual
+R_ind_m2
+``` 
+```{r}
+vc <- glmmTMB::VarCorr(m3)$cond
+names(vc)                                   # check: "individual_id" "year"
+
+var_individual <- as.numeric(vc$individual_id[1, 1])
+var_year       <- as.numeric(vc$year[1, 1])
+var_residual   <- sigma(m3)^2
+
+var_total <- var_individual + var_year + var_residual
+
+R_ind_m3 <- var_individual / var_total      # repeatability, individual
+R_yr_m3  <- var_year       / var_total      # repeatability, year
+R_res_m3<- var_residual   / var_total      # remaining (within-individual, within-year) variance
+
+c(individual = R_ind_m3, year = R_yr_m3, residual = R_res_m3)
+``` 
+```{r}
+vc <- glmmTMB::VarCorr(m13)$cond
+names(vc)                                   # check: "individual_id" "year"
+
+var_individual <- as.numeric(vc$individual_id[1, 1])
+var_year       <- as.numeric(vc$year[1, 1])
+var_residual   <- sigma(m13)^2
+
+var_total <- var_individual + var_year + var_residual
+
+R_ind_m13 <- var_individual / var_total      # repeatability, individual
+R_yr_m13  <- var_year       / var_total      # repeatability, year
+R_res_m13<- var_residual   / var_total      # remaining (within-individual, within-year) variance
+
+c(individual = R_ind_m13, year = R_yr_m13, residual = R_res_m13)
+``` 

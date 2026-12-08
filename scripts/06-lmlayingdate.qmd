@@ -1,0 +1,113 @@
+```{r}
+#models for laying date
+mo0 <- glmmTMB::glmmTMB(
+  layingdate ~ weight,   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+mo1 <- glmmTMB::glmmTMB(
+  layingdate ~ (1 | individual_id),   
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+mo2 <- glmmTMB::glmmTMB(
+  layingdate ~ (1 | individual_id)+ (1|year),  
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+mo3 <- glmmTMB::glmmTMB(
+  layingdate ~ weight + (1 | individual_id)+ (1|year),  
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+mo4 <- glmmTMB::glmmTMB(
+  layingdate ~ weight + clutchsize + (1 | individual_id)+ (1|year),  
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+mo5 <- glmmTMB::glmmTMB(
+  layingdate ~ clutchsize + (1 | individual_id)+ (1|year),  
+  family = gaussian(link = "identity"),
+  data = female_data
+)
+mo6 <- glmmTMB::glmmTMB(
+  layingdate ~ weight_cen + avg_weight + (1 | individual_id),
+  family = gaussian(link = "identity"),
+  data = plot_data_w
+)
+models <- list(mo0, mo1, mo2, mo3, mo4, mo5, mo6)
+aic_values <- sapply(models, AIC)
+print(aic_values)
+
+mo6_w <- glmmTMB::glmmTMB(
+  layingdate ~ weight_cen + avg_weight + (1 | individual_id) + (1 | year),
+  family = gaussian(link = "identity"),
+  data = plot_data_w
+)
+
+summary(mo1)
+summary(mo2)
+summary(mo3)
+summary(mo6)
+confint(mo1)
+confint(mo2)
+confint(mo3)
+confint(mo6)
+```
+
+```{r}
+vc <- glmmTMB::VarCorr(mo1)$cond
+names(vc)                                   # check: "individual_id"
+
+var_individual <- as.numeric(vc$individual_id[1, 1])
+var_residual   <- sigma(mo1)^2
+
+var_total <- var_individual + var_residual
+
+R_ind_mo1 <- var_individual / var_total      # repeatability, individual
+R_res_mo1 <- var_residual   / var_total      # remaining (within-individual) variance
+
+c(individual = R_ind_mo1, residual = R_res_mo1)
+vc <- glmmTMB::VarCorr(mo2)$cond
+names(vc)                                   # check: "individual_id" "year"
+
+var_individual <- as.numeric(vc$individual_id[1, 1])
+var_year       <- as.numeric(vc$year[1, 1])
+var_residual   <- sigma(mo2)^2
+
+var_total <- var_individual + var_year + var_residual
+
+R_ind_mo2 <- var_individual / var_total      # repeatability, individual
+R_yr_mo2  <- var_year       / var_total      # repeatability, year
+R_res_mo2 <- var_residual   / var_total      # remaining (within-individual, within-year) variance
+
+c(individual = R_ind_mo2, year = R_yr_mo2, residual = R_res_mo2)
+vc <- glmmTMB::VarCorr(mo3)$cond
+names(vc)                                   # check: "individual_id" "year"
+
+var_individual <- as.numeric(vc$individual_id[1, 1])
+var_year       <- as.numeric(vc$year[1, 1])
+var_residual   <- sigma(mo3)^2
+
+var_total <- var_individual + var_year + var_residual
+
+R_ind_mo3 <- var_individual / var_total      # repeatability, individual
+R_yr_mo3  <- var_year       / var_total      # repeatability, year
+R_res_mo3 <- var_residual   / var_total      # remaining (within-individual, within-year) variance
+
+c(individual = R_ind_mo3, year = R_yr_mo3, residual = R_res_mo3)
+vc <- glmmTMB::VarCorr(mo6)$cond
+names(vc)                                   # check: "individual_id" "year"
+
+var_individual <- as.numeric(vc$individual_id[1, 1])
+var_year       <- as.numeric(vc$year[1, 1])
+var_residual   <- sigma(mo6)^2
+
+var_total <- var_individual + var_year + var_residual
+
+R_ind_mo6 <- var_individual / var_total      # repeatability, individual
+R_yr_mo6  <- var_year       / var_total      # repeatability, year
+R_res_mo6 <- var_residual   / var_total      # remaining (within-individual, within-year) variance
+
+c(individual = R_ind_mo6, year = R_yr_mo6, residual = R_res_mo6)
+```
